@@ -48,3 +48,14 @@ px4_add_module(
 	MODULE_CONFIG
 		module.yaml
 	)
+
+px4_add_functional_gtest(SRC septentrio_fuzz_tests.cpp LINKLIBS driver__septentrio)
+target_compile_options(functional-septentrio_fuzz_tests
+	PRIVATE
+		# There warnings come from within fuzztest
+		-Wno-float-equal
+		-Wno-sign-compare
+		-Wno-shadow
+		-Wno-extra
+		-Wno-non-template-friend
+)
