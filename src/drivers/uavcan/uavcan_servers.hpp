@@ -46,6 +46,7 @@
 #include <uavcan_posix/firmware_version_checker.hpp>
 
 #include "uavcan_module.hpp"
+#include "ram_storage_backend.hpp"
 
 /**
  * @file uavcan_servers.hpp
@@ -75,8 +76,13 @@ private:
 	void migrateFWFromRoot(const char *sd_path, const char *sd_root_path);
 	int copyFw(const char *dst, const char *src);
 
+#if defined(CONFIG_UAVCAN_NODE_DB_RAM_BACKEND)
+	RamEventTracer _tracer;
+	RamStorageBackend _storage_backend;
+#else
 	uavcan_posix::dynamic_node_id_server::FileEventTracer _tracer;
 	uavcan_posix::dynamic_node_id_server::FileStorageBackend _storage_backend;
+#endif
 	uavcan_posix::FirmwareVersionChecker _fw_version_checker;
 	uavcan::dynamic_node_id_server::CentralizedServer _server_instance;  ///< server singleton pointer
 	uavcan_posix::BasicFileServerBackend _fileserver_backend;

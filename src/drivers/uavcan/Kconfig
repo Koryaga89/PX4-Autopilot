@@ -82,6 +82,14 @@ if DRIVERS_UAVCAN
         bool "Subscribe to Safety Button:               ardupilot::indication::Button"
         default y
 
+    config UAVCAN_NODE_DB_RAM_BACKEND
+        bool "Use RAM backend for node ID allocation DB (not persistent)"
+        default n
+        ---help---
+            Store the dynamic node ID allocation table in RAM (malloc)
+            instead of the filesystem. Data will be lost on reboot.
+            Use this on boards without an SD card or writable filesystem.
+
 endif #DRIVERS_UAVCAN
 
 
