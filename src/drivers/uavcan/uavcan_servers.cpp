@@ -95,6 +95,17 @@ int UavcanServers::init()
 		return ret;
 	}
 
+#if defined(CONFIG_UAVCAN_NODE_DB_RAM_BACKEND)
+	/* Initialize RAM storage backend for the node allocator */
+	ret = _storage_backend.init();
+
+	if (ret < 0) {
+		PX4_ERR("RamStorageBackend init failed (out of memory)");
+		return ret;
+	}
+
+	PX4_INFO("UAVCAN node DB using RAM backend (not persistent)");
+#else
 	/* Initialize storage back end for the node allocator using UAVCAN_NODE_DB_PATH directory */
 	ret = _storage_backend.init(UAVCAN_NODE_DB_PATH);
 
@@ -110,6 +121,7 @@ int UavcanServers::init()
 		PX4_ERR("FileEventTracer init: %d, errno: %d", ret, errno);
 		return ret;
 	}
+#endif
 
 	/* hardware version */
 	uavcan::protocol::HardwareVersion hwver;
