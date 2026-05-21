@@ -2765,6 +2765,38 @@ MavlinkReceiver::handle_message_debug_vect(mavlink_message_t *msg)
 	mavlink_debug_vect_t debug_msg;
 	mavlink_msg_debug_vect_decode(msg, &debug_msg);
 
+	// Radar guidance: "RDR_CLR" = climb_rate(x), azimuth(y), distance(z)
+	//                 "RDR_PIT" = pitch(x), azimuth(y)
+	if (strncmp(debug_msg.name, "RDR_CLR", 7) == 0) {
+		const hrt_abstime now = hrt_absolute_time();
+		_radar_guidance_cmd.timestamp = now;
+		_radar_guidance_cmd.climb_rate = debug_msg.x;
+		_radar_guidance_cmd.azimuth = debug_msg.y;
+		_radar_guidance_cmd.distance = debug_msg.z;
+		_radar_guidance_cmd.timestamp_climb_rate = now;
+		_radar_guidance_command_pub.publish(_radar_guidance_cmd);
+
+		offboard_control_mode_s ocm{};
+		ocm.timestamp = now;
+		ocm.attitude = true;
+		_offboard_control_mode_pub.publish(ocm);
+		return;
+
+	} else if (strncmp(debug_msg.name, "RDR_PIT", 7) == 0) {
+		const hrt_abstime now = hrt_absolute_time();
+		_radar_guidance_cmd.timestamp = now;
+		_radar_guidance_cmd.pitch = debug_msg.x;
+		_radar_guidance_cmd.azimuth = debug_msg.y;
+		_radar_guidance_cmd.timestamp_pitch = now;
+		_radar_guidance_command_pub.publish(_radar_guidance_cmd);
+
+		offboard_control_mode_s ocm{};
+		ocm.timestamp = now;
+		ocm.attitude = true;
+		_offboard_control_mode_pub.publish(ocm);
+		return;
+	}
+
 	debug_vect_s debug_topic{};
 
 	debug_topic.timestamp = hrt_absolute_time();

@@ -82,6 +82,7 @@
 #include <uORB/topics/position_controller_landing_status.h>
 #include <uORB/topics/position_controller_status.h>
 #include <uORB/topics/position_setpoint_triplet.h>
+#include <uORB/topics/radar_guidance_command.h>
 #include <uORB/topics/tecs_status.h>
 #include <uORB/topics/trajectory_setpoint.h>
 #include <uORB/topics/vehicle_air_data.h>
@@ -214,6 +215,7 @@ private:
 	uORB::Subscription _vehicle_command_sub{ORB_ID(vehicle_command)};
 	uORB::Subscription _vehicle_land_detected_sub{ORB_ID(vehicle_land_detected)};
 	uORB::Subscription _vehicle_status_sub{ORB_ID(vehicle_status)};
+	uORB::Subscription _radar_guidance_command_sub{ORB_ID(radar_guidance_command)};
 
 	uORB::Publication<vehicle_attitude_setpoint_s> _attitude_sp_pub;
 	uORB::Publication<vehicle_local_position_setpoint_s> _local_pos_sp_pub{ORB_ID(vehicle_local_position_setpoint)};
@@ -234,6 +236,7 @@ private:
 	vehicle_control_mode_s _control_mode{};
 	vehicle_local_position_s _local_pos{};
 	vehicle_status_s _vehicle_status{};
+	radar_guidance_command_s _radar_guidance_cmd{};
 
 	Vector2f _lpos_where_backtrans_started;
 
@@ -259,6 +262,7 @@ private:
 		FW_POSCTRL_MODE_MANUAL_POSITION,
 		FW_POSCTRL_MODE_MANUAL_ALTITUDE,
 		FW_POSCTRL_MODE_TRANSITON,
+		FW_POSCTRL_MODE_RADAR_GUIDANCE,
 		FW_POSCTRL_MODE_OTHER
 	} _control_mode_current{FW_POSCTRL_MODE_OTHER}; // used to check if the mode has changed
 
@@ -594,6 +598,17 @@ private:
 	 * @param control_interval Time since last position control call [s]
 	 */
 	void control_auto_descend(const float control_interval);
+
+	/**
+	 * @brief Radar guidance control.
+	 *
+	 * Controls climb rate + azimuth when distance > 500, or pitch + azimuth when
+	 * distance <= 500 and pitch command is available. Falls back to loiter or
+	 * altitude hold with fixed bank angle on signal timeout.
+	 *
+	 * @param control_interval Time since last position control call [s]
+	 */
+	void control_radar_guidance(const float control_interval);
 
 	/**
 	 * @brief Vehicle control for position waypoints.
@@ -1025,7 +1040,9 @@ private:
 		(ParamFloat<px4::params::FW_TKO_AIRSPD>) _param_fw_tko_airspd,
 
 		(ParamFloat<px4::params::RWTO_PSP>) _param_rwto_psp,
-		(ParamBool<px4::params::FW_LAUN_DETCN_ON>) _param_fw_laun_detcn_on
+		(ParamBool<px4::params::FW_LAUN_DETCN_ON>) _param_fw_laun_detcn_on,
+
+		(ParamFloat<px4::params::COM_OF_LOSS_T>) _param_com_of_loss_t
 	)
 
 };

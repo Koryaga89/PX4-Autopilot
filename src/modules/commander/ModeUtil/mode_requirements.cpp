@@ -131,6 +131,11 @@ void getModeRequirements(uint8_t vehicle_type, failsafe_flags_s &flags)
 	setRequirement(vehicle_status_s::NAVIGATION_STATE_OFFBOARD, flags.mode_req_attitude);
 	setRequirement(vehicle_status_s::NAVIGATION_STATE_OFFBOARD, flags.mode_req_offboard_signal);
 
+	// NAVIGATION_STATE_RADAR_GUIDANCE
+	setRequirement(vehicle_status_s::NAVIGATION_STATE_RADAR_GUIDANCE, flags.mode_req_angular_velocity);
+	setRequirement(vehicle_status_s::NAVIGATION_STATE_RADAR_GUIDANCE, flags.mode_req_attitude);
+	setRequirement(vehicle_status_s::NAVIGATION_STATE_RADAR_GUIDANCE, flags.mode_req_offboard_signal);
+
 	// NAVIGATION_STATE_STAB
 	setRequirement(vehicle_status_s::NAVIGATION_STATE_STAB, flags.mode_req_angular_velocity);
 	setRequirement(vehicle_status_s::NAVIGATION_STATE_STAB, flags.mode_req_attitude);
