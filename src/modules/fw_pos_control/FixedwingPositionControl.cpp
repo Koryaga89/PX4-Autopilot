@@ -688,6 +688,11 @@ FixedwingPositionControl::set_control_mode_current(const hrt_abstime &now)
 
 	_skipping_takeoff_detection = false;
 
+	if (_vehicle_status.nav_state == vehicle_status_s::NAVIGATION_STATE_RADAR_GUIDANCE) {
+		_control_mode_current = FW_POSCTRL_MODE_RADAR_GUIDANCE;
+		return;
+	}
+
 	if (_control_mode.flag_control_offboard_enabled && _position_setpoint_current_valid
 	    && _control_mode.flag_control_position_enabled) {
 		if (PX4_ISFINITE(_pos_sp_triplet.current.vx) && PX4_ISFINITE(_pos_sp_triplet.current.vy)
@@ -986,6 +991,78 @@ FixedwingPositionControl::control_auto_descend(const float control_interval)
 
 	_att_sp.thrust_body[0] = (_landed) ? _param_fw_thr_min.get() : min(get_tecs_thrust(), _param_fw_thr_max.get());
 	_att_sp.pitch_body = get_tecs_pitch();
+}
+
+void
+FixedwingPositionControl::control_radar_guidance(const float control_interval)
+{
+	_radar_guidance_command_sub.update(&_radar_guidance_cmd);
+
+	const float timeout_s = _param_com_of_loss_t.get();
+	const bool climb_rate_valid = _radar_guidance_cmd.timestamp_climb_rate > 0
+				      && hrt_elapsed_time(&_radar_guidance_cmd.timestamp_climb_rate) < (timeout_s * 1_s);
+	const bool pitch_valid = _radar_guidance_cmd.timestamp_pitch > 0
+				 && hrt_elapsed_time(&_radar_guidance_cmd.timestamp_pitch) < (timeout_s * 1_s);
+
+	if (!climb_rate_valid && !pitch_valid) {
+		// Failsafe: no valid radar guidance commands
+		if (_local_pos.xy_valid) {
+			// Loiter at current altitude with fixed bank angle
+			control_auto_fixed_bank_alt_hold(control_interval);
+
+		} else {
+			// Altitude hold with GPS-failure roll angle
+			control_auto_descend(control_interval);
+		}
+
+		return;
+	}
+
+	const float airspeed_sp = _performance_model.getCalibratedTrimAirspeed();
+	const float distance = _radar_guidance_cmd.distance;
+	const float azimuth = _radar_guidance_cmd.azimuth;
+
+	// Compute roll to track desired heading (azimuth)
+	float heading_error = matrix::wrap_pi(azimuth - _yaw);
+	float roll_sp = heading_error * 1.5f;
+	roll_sp = math::constrain(roll_sp, -radians(_param_fw_r_lim.get()), radians(_param_fw_r_lim.get()));
+
+	if (distance > 500.0f || !pitch_valid) {
+		// Far mode: control climb rate + azimuth
+		tecs_update_pitch_throttle(control_interval,
+					   _current_altitude,
+					   airspeed_sp,
+					   radians(_param_fw_p_lim_min.get()),
+					   radians(_param_fw_p_lim_max.get()),
+					   _param_fw_thr_min.get(),
+					   _param_fw_thr_max.get(),
+					   _param_sinkrate_target.get(),
+					   _param_climbrate_target.get(),
+					   false,
+					   _radar_guidance_cmd.climb_rate);
+
+		_att_sp.roll_body = roll_sp;
+		_att_sp.yaw_body = _yaw;
+		_att_sp.pitch_body = get_tecs_pitch();
+		_att_sp.thrust_body[0] = min(get_tecs_thrust(), _param_fw_thr_max.get());
+
+	} else {
+		// Near mode: direct pitch + azimuth control
+		tecs_update_pitch_throttle(control_interval,
+					   _current_altitude,
+					   airspeed_sp,
+					   radians(_param_fw_p_lim_min.get()),
+					   radians(_param_fw_p_lim_max.get()),
+					   _param_fw_thr_min.get(),
+					   _param_fw_thr_max.get(),
+					   _param_sinkrate_target.get(),
+					   _param_climbrate_target.get());
+
+		_att_sp.roll_body = roll_sp;
+		_att_sp.yaw_body = _yaw;
+		_att_sp.pitch_body = _radar_guidance_cmd.pitch;
+		_att_sp.thrust_body[0] = min(get_tecs_thrust(), _param_fw_thr_max.get());
+	}
 }
 
 uint8_t
@@ -2535,6 +2612,11 @@ FixedwingPositionControl::Run()
 
 		case FW_POSCTRL_MODE_MANUAL_ALTITUDE: {
 				control_manual_altitude(control_interval, curr_pos, ground_speed);
+				break;
+			}
+
+		case FW_POSCTRL_MODE_RADAR_GUIDANCE: {
+				control_radar_guidance(control_interval);
 				break;
 			}
 

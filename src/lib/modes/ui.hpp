@@ -55,6 +55,7 @@ static inline uint32_t getValidNavStates()
 	       (1u << vehicle_status_s::NAVIGATION_STATE_ACRO) |
 	       (1u << vehicle_status_s::NAVIGATION_STATE_TERMINATION) |
 	       (1u << vehicle_status_s::NAVIGATION_STATE_OFFBOARD) |
+	       (1u << vehicle_status_s::NAVIGATION_STATE_RADAR_GUIDANCE) |
 	       (1u << vehicle_status_s::NAVIGATION_STATE_STAB) |
 	       (1u << vehicle_status_s::NAVIGATION_STATE_AUTO_TAKEOFF) |
 	       (1u << vehicle_status_s::NAVIGATION_STATE_AUTO_LAND) |
@@ -83,7 +84,7 @@ const char *const nav_state_names[vehicle_status_s::NAVIGATION_STATE_MAX] = {
 	"Termination",
 	"Offboard",
 	"Stabilized",
-	"16: UNUSED2",
+	"Radar Guidance",
 	"Takeoff",
 	"Land",
 	"Follow Target",
